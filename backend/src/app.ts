@@ -70,6 +70,22 @@ export async function buildApp(
 
   app.get("/health", async () => ({ service: "SplitGo API", status: "ok" }));
 
+  // TEMPORÁRIO (diagnóstico de proxy): devolve a quem chama apenas os próprios
+  // dados de rede vistos pela API, para descobrir como o IP real chega atrás da
+  // Cloudflare + Render. Remover depois de configurar o TRUST_PROXY.
+  app.get("/health/ip", async (req) => {
+    const h = (name: string) => req.headers[name] ?? null;
+    return {
+      ip: req.ip,
+      ips: req.ips ?? null,
+      socket: req.socket.remoteAddress ?? null,
+      "x-forwarded-for": h("x-forwarded-for"),
+      "cf-connecting-ip": h("cf-connecting-ip"),
+      "true-client-ip": h("true-client-ip"),
+      "x-real-ip": h("x-real-ip"),
+    };
+  });
+
   await app.register(
     async (api) => {
       await api.register(authRoutes, { db, config });
