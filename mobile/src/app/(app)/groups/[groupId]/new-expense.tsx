@@ -15,7 +15,13 @@ import {
   type SplitInput,
 } from "@/lib/api";
 import { centsToInput, formatBRL, formatDate, parseBRL } from "@/lib/money";
-import { PermissionDeniedError, pickReceiptImage, type ReceiptSource } from "@/lib/receipt-image";
+import { ReceiptCamera } from "@/components/receipt-camera";
+import {
+  PermissionDeniedError,
+  pickReceiptImage,
+  prepareReceiptImage,
+  type ReceiptImage,
+} from "@/lib/receipt-image";
 import { spacing, useColors } from "@/lib/theme";
 import { useFocusData } from "@/lib/use-focus-data";
 
@@ -87,6 +93,7 @@ function ExpenseForm({ groupId, group, expense }: { groupId: string; group: Grou
 
   const [receipt, setReceipt] = useState<ParsedReceipt | null>(null);
   const [reading, setReading] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [receiptError, setReceiptError] = useState<string | null>(null);
 
   const [errors, setErrors] = useState<Errors>({});
@@ -102,10 +109,11 @@ function ExpenseForm({ groupId, group, expense }: { groupId: string; group: Grou
   const exactSum = members.reduce((s, m) => s + (parseBRL(exact[m.id] ?? "") ?? 0), 0);
   const exactDiff = (amount ?? 0) - exactSum;
 
-  async function readReceipt(source: ReceiptSource) {
+  /** Obtém a imagem (galeria ou câmera interna) e envia para leitura. */
+  async function readReceipt(getImage: () => Promise<ReceiptImage | null>) {
     setReceiptError(null);
     try {
-      const image = await pickReceiptImage(source);
+      const image = await getImage();
       if (!image) return;
       setReading(true);
       const result = await receiptsApi.parse(token, image);
@@ -199,19 +207,30 @@ function ExpenseForm({ groupId, group, expense }: { groupId: string; group: Grou
           <View style={styles.buttonRow}>
             {Platform.OS !== "web" ? (
               <View style={{ flex: 1 }}>
-                <SecondaryButton title="📷 Tirar foto" onPress={() => readReceipt("camera")} />
+                <SecondaryButton title="📷 Tirar foto" onPress={() => setCameraOpen(true)} />
               </View>
             ) : null}
             <View style={{ flex: 1 }}>
               <SecondaryButton
                 title={Platform.OS === "web" ? "Escolher imagem" : "Galeria"}
-                onPress={() => readReceipt("library")}
+                onPress={() => readReceipt(() => pickReceiptImage("library"))}
               />
             </View>
           </View>
         )}
         {receiptError ? <Notice tone="danger">{receiptError}</Notice> : null}
       </Card>
+
+      {Platform.OS !== "web" ? (
+        <ReceiptCamera
+          visible={cameraOpen}
+          onClose={() => setCameraOpen(false)}
+          onCapture={(uri) => {
+            setCameraOpen(false);
+            readReceipt(() => prepareReceiptImage(uri));
+          }}
+        />
+      ) : null}
 
       {receipt ? (
         <Card style={{ gap: spacing.sm }}>
