@@ -38,7 +38,12 @@ Use o endereço que o Render mostrar e reinicie o Expo. Agora o app conversa com
 API pela internet, em qualquer rede, inclusive nos dados móveis.
 
 Para o celular carregar o app pelo Expo Go fora da sua rede Wi-Fi, use também
-o modo túnel do Expo: `npx expo start --tunnel`.
+o modo túnel do Expo pelo ngrok, que não exige conta Expo (rode em `mobile/`;
+no PowerShell, use `npx.cmd`):
+
+```bash
+npx expo start --tunnel ngrok
+```
 
 ## Conferir o IP real dos usuários
 
