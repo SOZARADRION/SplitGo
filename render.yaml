@@ -25,7 +25,9 @@ services:
           name: splitgo-db
           property: connectionString
       - key: TRUST_PROXY
-        value: "1" # o balanceador do Render (ver docs/deploy.md para conferir)
+        # Medido em produção: cliente → Cloudflare → balanceador interno (10.x)
+        # → proxy local (127.0.0.1) → API. Ver docs/deploy.md.
+        value: "3"
       - key: ANTHROPIC_API_KEY
         sync: false # opcional: sem ela, a leitura de recibos é simulada
 

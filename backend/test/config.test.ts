@@ -42,6 +42,30 @@ describe("configuração de produção", () => {
     }
   }, 30_000); // cada login falho roda um bcrypt de propósito
 
+  it("com a cadeia real do Render (3 proxies), enxerga o cliente e ignora IP forjado", async () => {
+    // Medido em produção: o socket vem de 127.0.0.1 (proxy local) e o
+    // X-Forwarded-For chega como "<cliente>, <Cloudflare>, <balanceador 10.x>".
+    const t = await createTestApp({ trustProxyHops: 3, authRateLimitPerMinute: 1 });
+    try {
+      const login = (xff: string) =>
+        t.app.inject({
+          method: "POST",
+          url: "/api/auth/login",
+          headers: { "x-forwarded-for": xff },
+          payload: { email: "x@splitgo.test", password: "qualquer-1" },
+        });
+      expect((await login("206.43.96.124, 104.23.254.68, 10.26.61.39")).statusCode).toBe(401);
+      // Mesmo cliente, outra borda da Cloudflare e outro balanceador: mesma cota.
+      expect((await login("206.43.96.124, 172.70.135.56, 10.26.93.68")).statusCode).toBe(429);
+      // IP forjado à esquerda não muda a identidade do cliente.
+      expect((await login("1.2.3.4, 206.43.96.124, 104.23.254.68, 10.26.61.39")).statusCode).toBe(429);
+      // Outro cliente atrás da mesma borda e do mesmo balanceador tem cota própria.
+      expect((await login("198.51.100.9, 104.23.254.68, 10.26.61.39")).statusCode).toBe(401);
+    } finally {
+      await t.close();
+    }
+  }, 30_000);
+
   it("CORS restrito responde só às origens permitidas", async () => {
     const t = await createTestApp({ corsOrigins: ["https://app.splitgo.test"] });
     try {
