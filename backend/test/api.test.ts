@@ -108,7 +108,7 @@ describe("grupos e participantes", () => {
     expect(res.json().members).toHaveLength(2);
   });
 
-  it("participante convidado por e-mail ganha acesso ao se cadastrar", async () => {
+  it("e-mail não dá acesso: quem se cadastra com o e-mail de um convidado não entra no grupo", async () => {
     const owner = await registerUser(app, { name: "Fábio" });
     const inviteEmail = `convite.${Date.now()}@splitgo.test`;
     const g = await app.inject({
@@ -118,28 +118,86 @@ describe("grupos e participantes", () => {
       payload: { name: "Apartamento 204", members: [{ name: "Gabi", email: inviteEmail }] },
     });
     const groupId = g.json().id;
+    // Atacante se cadastra antes da Gabi, com o e-mail dela (não é verificado).
+    const squatter = await registerUser(app, { name: "Gabi?", email: inviteEmail });
+    const res = await app.inject({ method: "GET", url: `/api/groups/${groupId}`, headers: squatter.headers });
+    expect(res.statusCode).toBe(404);
+    const list = await app.inject({ method: "GET", url: "/api/groups", headers: squatter.headers });
+    expect(list.json()).toEqual([]);
 
-    const gabi = await registerUser(app, { name: "Gabi", email: inviteEmail });
-    const res = await app.inject({ method: "GET", url: `/api/groups/${groupId}`, headers: gabi.headers });
-    expect(res.statusCode).toBe(200);
-    const gabiMember = res.json().members.find((m: Member) => m.email === inviteEmail);
-    expect(gabiMember.userId).toBe(gabi.id);
-  });
-
-  it("participante adicionado com e-mail de conta existente já fica vinculado", async () => {
-    const { base, user } = await createChurrasco();
-    const helena = await registerUser(app, { name: "Helena" });
+    // Também não vincula ao adicionar participante com o e-mail de uma conta existente.
     const add = await app.inject({
       method: "POST",
-      url: `${base}/members`,
-      headers: user.headers,
-      payload: { name: "Helena", email: helena.email },
+      url: `/api/groups/${groupId}/members`,
+      headers: owner.headers,
+      payload: { name: "Outra", email: squatter.email.replace("convite", "outra") },
     });
-    expect(add.statusCode).toBe(201);
-    expect(add.json().userId).toBe(helena.id);
+    expect(add.json().userId).toBeNull();
+  });
 
-    const view = await app.inject({ method: "GET", url: `${base}/summary`, headers: helena.headers });
-    expect(view.statusCode).toBe(200);
+  it("convite por código: assumir um participante, entrar como novo, e nada além disso", async () => {
+    const { user, group, base, bia } = await createChurrasco();
+    expect(group.inviteCode).toMatch(/^[2-9A-HJKMNP-Z]{10}$/);
+
+    // Prévia: nome do grupo e participantes, sem e-mails; código aceita minúsculas e espaços.
+    const gabi = await registerUser(app, { name: "Gabi" });
+    const preview = await app.inject({
+      method: "GET",
+      url: `/api/invites/${encodeURIComponent(` ${group.inviteCode.toLowerCase()} `)}`,
+      headers: gabi.headers,
+    });
+    expect(preview.statusCode).toBe(200);
+    expect(preview.json()).toMatchObject({ groupId: group.id, groupName: group.name });
+    expect(JSON.stringify(preview.json())).not.toContain("@");
+    expect(preview.json().members.find((m: { id: string }) => m.id === bia.id)).toMatchObject({ claimed: false });
+
+    // Gabi assume a "Bia" (que já pode ter despesas) e passa a ver o grupo.
+    const join = await app.inject({
+      method: "POST",
+      url: `/api/invites/${group.inviteCode}/join`,
+      headers: gabi.headers,
+      payload: { memberId: bia.id },
+    });
+    expect(join.statusCode).toBe(200);
+    expect(join.json()).toEqual({ groupId: group.id });
+    const view = await app.inject({ method: "GET", url: base, headers: gabi.headers });
+    expect(view.json().members.find((m: Member) => m.id === bia.id).userId).toBe(gabi.id);
+    // Entrar de novo não duplica.
+    await app.inject({ method: "POST", url: `/api/invites/${group.inviteCode}/join`, headers: gabi.headers });
+    expect((await app.inject({ method: "GET", url: base, headers: gabi.headers })).json().members).toHaveLength(3);
+
+    // Outra pessoa não pode assumir um participante que já tem conta.
+    const hugo = await registerUser(app, { name: "Hugo" });
+    const taken = await app.inject({
+      method: "POST",
+      url: `/api/invites/${group.inviteCode}/join`,
+      headers: hugo.headers,
+      payload: { memberId: bia.id },
+    });
+    expect(taken.statusCode).toBe(409);
+    expect(taken.json().error).toBe("MEMBER_TAKEN");
+    // Nem um participante de outro grupo.
+    const other = await createChurrasco(user);
+    const foreign = await app.inject({
+      method: "POST",
+      url: `/api/invites/${group.inviteCode}/join`,
+      headers: hugo.headers,
+      payload: { memberId: other.bia.id },
+    });
+    expect(foreign.statusCode).toBe(409);
+    // Sem memberId, entra como participante novo, com o próprio nome.
+    const asNew = await app.inject({ method: "POST", url: `/api/invites/${group.inviteCode}/join`, headers: hugo.headers });
+    expect(asNew.statusCode).toBe(200);
+    const members = (await app.inject({ method: "GET", url: base, headers: hugo.headers })).json().members as Member[];
+    expect(members.find((m) => m.userId === hugo.id)).toMatchObject({ name: "Hugo", email: null });
+  });
+
+  it("código de convite inválido dá 404 e exige login", async () => {
+    const user = await registerUser(app);
+    const bad = await app.inject({ method: "GET", url: "/api/invites/ZZZZZZZZZZ", headers: user.headers });
+    expect(bad.statusCode).toBe(404);
+    expect(bad.json().error).toBe("INVITE_NOT_FOUND");
+    expect((await app.inject({ method: "GET", url: "/api/invites/ZZZZZZZZZZ" })).statusCode).toBe(401);
   });
 
   it("recusa e-mail duplicado no mesmo grupo", async () => {

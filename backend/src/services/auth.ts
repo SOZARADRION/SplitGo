@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
-import { and, eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { members, users } from "../db/schema.js";
+import { users } from "../db/schema.js";
 import { AppError } from "../errors.js";
 
 export type PublicUser = { id: string; name: string; email: string; createdAt: Date };
@@ -38,16 +38,10 @@ export async function registerUser(
     if (inserted.length === 0) {
       throw new AppError(409, "EMAIL_TAKEN", "Já existe uma conta SplitGo com esse e-mail");
     }
-    const user = inserted[0];
-
-    // Convites pendentes: participantes já adicionados a grupos com este e-mail
-    // passam a pertencer à nova conta.
-    await tx
-      .update(members)
-      .set({ userId: user.id })
-      .where(and(eq(members.email, email), isNull(members.userId)));
-
-    return toPublic(user);
+    // Sem vincular convites pelo e-mail: ele não é verificado, então quem se
+    // cadastrasse primeiro com o e-mail de outra pessoa herdaria os grupos dela.
+    // Entrar num grupo é só pelo código de convite (services/groups.ts).
+    return toPublic(inserted[0]);
   });
 }
 

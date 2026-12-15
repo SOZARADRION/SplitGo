@@ -1,6 +1,6 @@
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { groups, members, users } from "../db/schema.js";
+import { groups, members } from "../db/schema.js";
 import { AppError, notFound } from "../errors.js";
 import type { PublicUser } from "./auth.js";
 
@@ -10,16 +10,6 @@ export interface NewMember {
 }
 
 const normalizeEmail = (email?: string | null) => (email ? email.trim().toLowerCase() : null);
-
-/** Mapa e-mail → id de usuário para os e-mails que já têm conta no SplitGo. */
-async function userIdsByEmail(db: Db, emails: string[]) {
-  if (emails.length === 0) return new Map<string, string>();
-  const rows = await db
-    .select({ id: users.id, email: users.email })
-    .from(users)
-    .where(inArray(users.email, emails));
-  return new Map(rows.map((r) => [r.email, r.id]));
-}
 
 export async function findMembership(db: Db, groupId: string, userId: string) {
   const [row] = await db
@@ -43,7 +33,6 @@ export async function createGroup(
   if (new Set(emails).size !== emails.length) {
     throw new AppError(409, "DUPLICATE_EMAIL", "E-mail repetido entre os participantes");
   }
-  const linked = await userIdsByEmail(db, emails);
 
   return db.transaction(async (tx) => {
     const [group] = await tx
@@ -54,12 +43,8 @@ export async function createGroup(
       .insert(members)
       .values([
         { groupId: group.id, name: creator.name, email: creator.email, userId: creator.id },
-        ...others.map((m) => ({
-          groupId: group.id,
-          name: m.name,
-          email: m.email,
-          userId: m.email ? (linked.get(m.email) ?? null) : null,
-        })),
+        // Participantes ficam sem conta até entrarem pelo código de convite.
+        ...others.map((m) => ({ groupId: group.id, name: m.name, email: m.email })),
       ])
       .returning();
     return { ...group, members: created };
@@ -100,7 +85,7 @@ export async function getGroup(db: Db, groupId: string) {
 
 export const MAX_MEMBERS_PER_GROUP = 100;
 
-export async function addMember(db: Db, groupId: string, input: NewMember) {
+async function assertRoom(db: Db, groupId: string) {
   const [{ total }] = await db
     .select({ total: count() })
     .from(members)
@@ -108,6 +93,10 @@ export async function addMember(db: Db, groupId: string, input: NewMember) {
   if (total >= MAX_MEMBERS_PER_GROUP) {
     throw new AppError(400, "GROUP_LIMIT", `Limite de ${MAX_MEMBERS_PER_GROUP} participantes por grupo`);
   }
+}
+
+export async function addMember(db: Db, groupId: string, input: NewMember) {
+  await assertRoom(db, groupId);
   const email = normalizeEmail(input.email);
   if (email) {
     const [dup] = await db
@@ -118,15 +107,60 @@ export async function addMember(db: Db, groupId: string, input: NewMember) {
       throw new AppError(409, "DUPLICATE_EMAIL", "Já existe um participante com esse e-mail no grupo");
     }
   }
-  const linked = email ? await userIdsByEmail(db, [email]) : new Map<string, string>();
   const [member] = await db
     .insert(members)
-    .values({
-      groupId,
-      name: input.name.trim(),
-      email,
-      userId: email ? (linked.get(email) ?? null) : null,
-    })
+    .values({ groupId, name: input.name.trim(), email })
     .returning();
   return member;
+}
+
+const inviteNotFound = () => new AppError(404, "INVITE_NOT_FOUND", "Código de convite inválido");
+
+async function groupByInvite(db: Db, code: string) {
+  const [group] = await db
+    .select({ id: groups.id, name: groups.name })
+    .from(groups)
+    .where(eq(groups.inviteCode, code.trim().toUpperCase()));
+  if (!group) throw inviteNotFound();
+  return group;
+}
+
+/** Prévia do convite: nome do grupo e participantes, para escolher "quem eu sou". Sem e-mails. */
+export async function getInvite(db: Db, code: string) {
+  const group = await groupByInvite(db, code);
+  const list = await db
+    .select({ id: members.id, name: members.name, userId: members.userId })
+    .from(members)
+    .where(eq(members.groupId, group.id))
+    .orderBy(asc(members.createdAt), asc(members.name));
+  return {
+    groupId: group.id,
+    groupName: group.name,
+    members: list.map((m) => ({ id: m.id, name: m.name, claimed: m.userId !== null })),
+  };
+}
+
+/**
+ * Entra no grupo pelo código: assume um participante ainda sem conta (`memberId`,
+ * ex.: a "Bia" que já tem despesas) ou entra como participante novo.
+ * Quem já participa só recebe o grupo de volta.
+ */
+export async function joinByInvite(db: Db, user: PublicUser, code: string, memberId?: string) {
+  const group = await groupByInvite(db, code);
+  if (await findMembership(db, group.id, user.id)) return { groupId: group.id };
+
+  if (memberId) {
+    const [claimed] = await db
+      .update(members)
+      .set({ userId: user.id })
+      .where(and(eq(members.id, memberId), eq(members.groupId, group.id), isNull(members.userId)))
+      .returning({ id: members.id });
+    if (!claimed) throw new AppError(409, "MEMBER_TAKEN", "Esse participante já está ligado a outra conta");
+    return { groupId: group.id };
+  }
+
+  await assertRoom(db, group.id);
+  // Sem e-mail: ele não identifica ninguém aqui e colidiria com o de um participante já cadastrado.
+  await db.insert(members).values({ groupId: group.id, name: user.name, userId: user.id });
+  return { groupId: group.id };
 }

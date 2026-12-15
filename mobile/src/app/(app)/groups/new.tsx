@@ -81,7 +81,7 @@ export default function NewGroupScreen() {
       <View style={{ gap: spacing.xs }}>
         <Text style={[styles.label, { color: c.text }]}>Participantes</Text>
         <Text style={{ color: c.textMuted }}>
-          Você já entra no grupo. Com o e-mail, a pessoa vê o grupo ao criar a conta no SplitGo.
+          Você já entra no grupo. Depois, compartilhe o código de convite do grupo para cada pessoa entrar com a própria conta.
         </Text>
       </View>
 

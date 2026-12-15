@@ -18,6 +18,7 @@ export default function AppLayout() {
       <Stack.Screen name="groups/[groupId]/index" options={{ title: "Grupo" }} />
       {/* Formulários abrem como modal sobre a tela atual. */}
       <Stack.Screen name="groups/new" options={{ title: "Novo grupo", presentation: "modal" }} />
+      <Stack.Screen name="join" options={{ title: "Entrar com código", presentation: "modal" }} />
       <Stack.Screen
         name="groups/[groupId]/new-expense"
         options={{ title: "Nova despesa", presentation: "modal" }}

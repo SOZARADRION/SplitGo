@@ -73,7 +73,7 @@ export async function buildApp(
   await app.register(
     async (api) => {
       await api.register(authRoutes, { db, config });
-      await api.register(groupRoutes, { db });
+      await api.register(groupRoutes, { db, config });
       await api.register(receiptRoutes, {
         config,
         parser: deps.receiptParser ?? createReceiptParser(config),

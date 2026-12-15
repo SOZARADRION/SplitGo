@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { sql } from "drizzle-orm";
 import {
   char,
@@ -15,6 +16,12 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+/** 10 caracteres sem ambíguos (0/O, 1/I/L): ~49 bits, inviável de adivinhar com limite de tentativas. */
+const INVITE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+export function newInviteCode(): string {
+  return Array.from({ length: 10 }, () => INVITE_ALPHABET[randomInt(INVITE_ALPHABET.length)]).join("");
+}
+
 export const splitTypeEnum = pgEnum("split_type", ["EQUAL", "EXACT", "PERCENT", "SHARES"]);
 
 /** Conta de usuário do SplitGo. E-mail sempre salvo em minúsculas. */
@@ -30,6 +37,8 @@ export const groups = pgTable("groups", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   currency: char("currency", { length: 3 }).notNull().default("BRL"),
+  /** Código que o dono compartilha para alguém entrar no grupo (e-mail não prova identidade). */
+  inviteCode: text("invite_code").notNull().unique("groups_invite_code_uq").$defaultFn(newInviteCode),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

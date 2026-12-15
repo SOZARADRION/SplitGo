@@ -11,7 +11,15 @@ import {
   myBalancesByGroup,
 } from "../services/balances.js";
 import { createExpense, deleteExpense, listExpenses, updateExpense } from "../services/expenses.js";
-import { addMember, createGroup, getGroup, listGroupsForUser } from "../services/groups.js";
+import {
+  addMember,
+  createGroup,
+  getGroup,
+  getInvite,
+  joinByInvite,
+  listGroupsForUser,
+} from "../services/groups.js";
+import type { AppConfig } from "../config.js";
 
 // ---------- Esquemas de entrada ----------
 
@@ -71,9 +79,28 @@ const settlementParams = z.object({ groupId: id, settlementId: id });
 
 // ---------- Rotas (todas exigem login) ----------
 
-export async function groupRoutes(app: FastifyInstance, opts: { db: Db }) {
-  const { db } = opts;
+const inviteParams = z.object({ code: z.string().trim().min(4).max(32) });
+const joinBody = z.object({ memberId: id.optional() }).default({});
+
+export async function groupRoutes(app: FastifyInstance, opts: { db: Db; config: AppConfig }) {
+  const { db, config } = opts;
   app.addHook("onRequest", app.authenticate);
+
+  // Convite: exige login, não participação. Limite de tentativas contra adivinhar códigos.
+  const inviteLimit = { rateLimit: { max: config.authRateLimitPerMinute, timeWindow: "1 minute" } };
+
+  app.get("/invites/:code", { config: inviteLimit }, async (req) => {
+    const { code } = inviteParams.parse(req.params);
+    return getInvite(db, code);
+  });
+
+  app.post("/invites/:code/join", { config: inviteLimit }, async (req) => {
+    const { code } = inviteParams.parse(req.params);
+    const { memberId } = joinBody.parse(req.body ?? {});
+    const user = await getUserById(db, req.user.sub);
+    if (!user) throw new AppError(401, "UNAUTHORIZED", "Faça login no SplitGo para continuar");
+    return joinByInvite(db, user, code, memberId);
+  });
 
   app.get("/groups", async (req) => {
     const [list, balances] = await Promise.all([

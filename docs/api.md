@@ -14,7 +14,9 @@ Todas as rotas ficam sob `/api`, exceto `/health`. 🔒 = exige token; 👥 = ex
 | GET | `/api/auth/me` 🔒 | usuário logado |
 | GET | `/api/groups` 🔒 | meus grupos, com `memberCount` e `myBalanceCents` (seu saldo no grupo: > 0 recebe, < 0 deve) |
 | POST | `/api/groups` 🔒 | cria grupo `{ name, currency?, members: [{ name, email? }] }` |
-| GET | `/api/groups/:groupId` 🔒👥 | grupo + participantes |
+| GET | `/api/groups/:groupId` 🔒👥 | grupo + participantes + `inviteCode` |
+| GET | `/api/invites/:code` 🔒 | prévia do convite: nome do grupo e participantes (`claimed`), sem e-mails |
+| POST | `/api/invites/:code/join` 🔒 | entra no grupo: `{ memberId }` assume um participante sem conta; vazio entra como novo |
 | POST | `/api/groups/:groupId/members` 🔒👥 | adiciona participante `{ name, email? }` |
 | POST | `/api/groups/:groupId/expenses` 🔒👥 | lança despesa (ver abaixo) |
 | GET | `/api/groups/:groupId/expenses` 🔒👥 | lista despesas com as partes |
@@ -92,6 +94,6 @@ O corpo do erro é sempre `{ "error": "CODIGO", "message": "..." }`.
 |---|---|
 | 400 | `VALIDATION_ERROR` (com `issues`), `INVALID_PAYER`, `INVALID_SPLIT`, `INVALID_MEMBER` |
 | 401 | `UNAUTHORIZED`, `INVALID_CREDENTIALS` |
-| 404 | `NOT_FOUND` |
-| 409 | `EMAIL_TAKEN`, `DUPLICATE_EMAIL` |
+| 404 | `NOT_FOUND`, `INVITE_NOT_FOUND` |
+| 409 | `EMAIL_TAKEN`, `DUPLICATE_EMAIL`, `MEMBER_TAKEN` |
 | 429 | `TOO_MANY_REQUESTS` |

@@ -30,8 +30,11 @@ mobile/             App (Expo SDK 58 + Expo Router), Android, iOS e web
 - Login devolve um **JWT** (HS256), enviado como `Authorization: Bearer <token>`.
 - Login com e-mail inexistente ou senha errada dá a mesma resposta (não revela contas).
 - Login e cadastro têm limite de tentativas por IP (429 ao exceder).
-- Quem cria um grupo entra nele automaticamente. Participantes adicionados por
-  e-mail são vinculados à conta com esse e-mail, agora ou quando ela for criada.
+- Quem cria um grupo entra nele automaticamente. Os demais participantes ficam
+  sem conta até entrarem pelo **código de convite** do grupo, assumindo o próprio
+  nome na lista ou entrando como participantes novos. O e-mail **não** liga ninguém
+  a um grupo: como não é verificado, quem se cadastrasse primeiro com o e-mail de
+  outra pessoa herdaria os grupos dela (achado da revisão de segurança, dez/2026).
 - Só participantes acessam um grupo. Para os demais, a API responde 404.
 - No app, o token fica no **SecureStore** (Keychain/Keystore) no celular e no
   `localStorage` na web.

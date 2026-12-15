@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useSession } from "@/auth/session";
 import { FormError, PrimaryButton } from "@/components/form";
 import { Avatar, Card, confirm, EmptyState, notify, SecondaryButton, SectionTitle } from "@/components/ui";
@@ -142,6 +142,24 @@ export default function GroupScreen() {
             />
           </View>
         </View>
+
+        <Card style={[styles.invite, { marginTop: spacing.md }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: c.textMuted, fontSize: 13 }}>Código de convite</Text>
+            <Text selectable style={[styles.inviteCode, { color: c.text }]}>
+              {group.inviteCode}
+            </Text>
+          </View>
+          <SecondaryButton
+            compact
+            title="Compartilhar"
+            onPress={() =>
+              Share.share({
+                message: `Entre no grupo "${group.name}" no SplitGo: toque em "Entrar com código de convite" e use o código ${group.inviteCode}`,
+              })
+            }
+          />
+        </Card>
 
         <SectionTitle>Saldos</SectionTitle>
         <Card style={{ paddingVertical: spacing.xs }}>
@@ -297,4 +315,6 @@ const styles = StyleSheet.create({
   name: { fontSize: 15, fontWeight: "700" },
   amount: { fontSize: 16, fontWeight: "800", fontVariant: ["tabular-nums"] },
   transfer: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  invite: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  inviteCode: { fontSize: 20, fontWeight: "800", letterSpacing: 2, fontVariant: ["tabular-nums"] },
 });

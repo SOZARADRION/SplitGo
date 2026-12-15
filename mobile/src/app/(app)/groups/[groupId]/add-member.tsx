@@ -41,7 +41,7 @@ export default function AddMemberScreen() {
   return (
     <FormScreen>
       <Text style={{ color: c.textMuted }}>
-        Com o e-mail, a pessoa passa a ver este grupo quando entrar no SplitGo com ele.
+        Para a pessoa ver o grupo no celular dela, compartilhe o código de convite do grupo e peça para ela escolher este nome ao entrar.
       </Text>
       <FormError message={formError} />
       <TextField

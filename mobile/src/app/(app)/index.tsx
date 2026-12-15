@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useSession } from "@/auth/session";
 import { FormError, PrimaryButton } from "@/components/form";
-import { EmptyState } from "@/components/ui";
+import { EmptyState, SecondaryButton } from "@/components/ui";
 import { groupsApi } from "@/lib/api";
 import { formatBRL } from "@/lib/money";
 import { radius, spacing, useColors } from "@/lib/theme";
@@ -49,6 +49,7 @@ export default function HomeScreen() {
             <Text style={[styles.hello, { color: c.text }]}>Olá, {firstName}!</Text>
             <Text style={{ color: c.textMuted }}>Seus grupos de despesas</Text>
             <PrimaryButton title="+ Novo grupo" onPress={() => router.push("/groups/new")} />
+            <SecondaryButton title="Entrar com código de convite" onPress={() => router.push("/join")} />
             <FormError message={error} />
           </View>
         }

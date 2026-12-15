@@ -123,6 +123,8 @@ export interface Group {
   name: string;
   currency: string;
   createdAt: string;
+  /** só participantes recebem; compartilhe para alguém entrar no grupo */
+  inviteCode: string;
   members: Member[];
 }
 
@@ -223,6 +225,24 @@ export interface ParsedReceipt {
   fonte: "claude" | "simulado";
   avisos: string[];
 }
+
+export interface InvitePreview {
+  groupId: string;
+  groupName: string;
+  members: { id: string; name: string; claimed: boolean }[];
+}
+
+export const invitesApi = {
+  get: (token: string, code: string) =>
+    api<InvitePreview>(`/api/invites/${encodeURIComponent(code.trim())}`, { token }),
+  /** memberId: assumir um participante sem conta; sem ele, entra como participante novo */
+  join: (token: string, code: string, memberId?: string) =>
+    api<{ groupId: string }>(`/api/invites/${encodeURIComponent(code.trim())}/join`, {
+      method: "POST",
+      body: memberId ? { memberId } : {},
+      token,
+    }),
+};
 
 export const receiptsApi = {
   /**
