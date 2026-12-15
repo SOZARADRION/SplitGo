@@ -42,15 +42,26 @@ o modo túnel do Expo: `npx expo start --tunnel`.
 
 ## Conferir o IP real dos usuários
 
-O limite de tentativas de login vale por IP. Atrás do balanceador do Render, a API
-usa `TRUST_PROXY=1` para enxergar o IP de quem acessa. O Render não documenta
-quantos proxies existem no caminho, então confira uma vez:
+O limite de tentativas de login vale por IP. O Render não documenta quantos proxies
+existem no caminho; medimos em produção (dezembro de 2026):
 
-1. Faça login pelo app (ou pelo navegador, em `/health`).
-2. Em **splitgo-api → Logs**, procure `"remoteAddress"` nas linhas `incoming request`.
-3. Deve aparecer **o seu IP público**, e não um endereço interno como `10.x.x.x`.
-   Se aparecer um interno, aumente `TRUST_PROXY` para `2` em
-   **Environment** e confira de novo.
+```
+cliente → Cloudflare → balanceador interno (10.x) → proxy local (127.0.0.1) → API
+X-Forwarded-For: "<cliente>, <Cloudflare>, <balanceador 10.x>"
+```
+
+Por isso o `render.yaml` usa **`TRUST_PROXY=3`**: a API confia nos 3 proxies mais
+próximos e pega o IP anterior a eles. Um `X-Forwarded-For` forjado pelo cliente fica à
+esquerda e é ignorado (também testado em produção). Com um valor menor, a API veria
+um endereço interno e o limite de login valeria para todos os usuários juntos.
+
+Para conferir de novo (por exemplo, se o Render mudar a infraestrutura):
+
+1. Acesse `/health` pelo navegador.
+2. Em **splitgo-api → Logs**, procure `"remoteAddress"` na linha `incoming request`.
+3. Deve aparecer **o seu IP público**. Se aparecer um endereço interno (`10.x`,
+   `127.0.0.1`) ou da Cloudflare, o número de proxies mudou: ajuste `TRUST_PROXY`
+   no `render.yaml`.
 
 ## Limites do plano gratuito
 
