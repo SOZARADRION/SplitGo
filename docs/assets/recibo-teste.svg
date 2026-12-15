@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="760" viewBox="0 0 420 760" role="img" aria-labelledby="t">
+  <title id="t">Recibo de teste do SplitGo (sem valor fiscal)</title>
+  <rect width="420" height="760" fill="#ffffff"/>
+  <g font-family="Consolas, 'Courier New', monospace" font-size="15" fill="#111111">
+    <text x="210" y="40" text-anchor="middle" font-size="19" font-weight="700">MERCADO BRASA &amp; CIA</text>
+    <text x="210" y="62" text-anchor="middle">Rua das Palmeiras, 123 - Centro</text>
+    <text x="210" y="82" text-anchor="middle">CNPJ 00.000.000/0001-00</text>
+    <text x="210" y="110" text-anchor="middle" font-weight="700">*** RECIBO DE TESTE ***</text>
+    <text x="210" y="130" text-anchor="middle" font-weight="700">SEM VALOR FISCAL</text>
+    <text x="20" y="160">--------------------------------------</text>
+    <text x="20" y="182">Data: 13/12/2026      Hora: 18:42</text>
+    <text x="20" y="204">--------------------------------------</text>
+    <text x="20" y="226" font-weight="700">ITEM          QTD x UNIT        TOTAL</text>
+
+    <text x="20" y="256">ARROZ TIPO 1 5KG</text>
+    <text x="20" y="276">  1 x 27,90</text><text x="400" y="276" text-anchor="end">27,90</text>
+
+    <text x="20" y="302">FEIJAO CARIOCA 1KG</text>
+    <text x="20" y="322">  2 x 8,49</text><text x="400" y="322" text-anchor="end">16,98</text>
+
+    <text x="20" y="348">PICANHA BOVINA KG</text>
+    <text x="20" y="368">  1,230 x 79,90</text><text x="400" y="368" text-anchor="end">98,28</text>
+
+    <text x="20" y="394">CERVEJA LATA 350ML</text>
+    <text x="20" y="414">  12 x 3,99</text><text x="400" y="414" text-anchor="end">47,88</text>
+
+    <text x="20" y="440">CARVAO VEGETAL 4KG</text>
+    <text x="20" y="460">  1 x 21,50</text><text x="400" y="460" text-anchor="end">21,50</text>
+
+    <text x="20" y="486">PAO DE ALHO</text>
+    <text x="20" y="506">  2 x 12,90</text><text x="400" y="506" text-anchor="end">25,80</text>
+
+    <text x="20" y="536">--------------------------------------</text>
+    <text x="20" y="560">SUBTOTAL</text><text x="400" y="560" text-anchor="end">238,34</text>
+    <text x="20" y="582">DESCONTO</text><text x="400" y="582" text-anchor="end">-8,34</text>
+    <text x="20" y="612" font-size="19" font-weight="700">TOTAL R$</text><text x="400" y="612" text-anchor="end" font-size="19" font-weight="700">230,00</text>
+    <text x="20" y="640">--------------------------------------</text>
+    <text x="20" y="664">Pagamento: PIX</text><text x="400" y="664" text-anchor="end">230,00</text>
+    <text x="210" y="704" text-anchor="middle">Obrigado pela preferencia!</text>
+    <text x="210" y="728" text-anchor="middle" font-size="13">Documento ficticio para testes do SplitGo</text>
+  </g>
+</svg>

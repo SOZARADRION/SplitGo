@@ -1,4 +1,5 @@
 import Constants from "expo-constants";
+import { File as ExpoFile } from "expo-file-system";
 import { Platform } from "react-native";
 
 /**
@@ -54,7 +55,9 @@ export async function api<T>(
       headers,
       body: opts.form ?? (opts.body === undefined ? undefined : JSON.stringify(opts.body)),
     });
-  } catch {
+  } catch (err) {
+    // Registra a causa real (aparece no terminal do Expo): nem toda falha aqui é de rede.
+    console.warn(`[SplitGo] falha em ${opts.method ?? "GET"} ${path}:`, err);
     throw new ApiError(0, "NETWORK_ERROR", "Não foi possível conectar ao SplitGo. Verifique sua conexão.");
   }
 
@@ -224,18 +227,18 @@ export interface ParsedReceipt {
 export const receiptsApi = {
   /**
    * Envia a foto/PDF do recibo (ex.: `uri` vindo do expo-image-picker ou da câmera).
-   * No celular o arquivo vai como { uri, name, type }; na web, como Blob.
+   * No celular o arquivo vai como `File` do expo-file-system; na web, como Blob.
    */
   parse: async (token: string, file: { uri: string; name?: string; mimeType?: string }) => {
-    const name = file.name ?? "recibo.jpg";
-    const type = file.mimeType ?? "image/jpeg";
     const form = new FormData();
     if (Platform.OS === "web") {
       const blob = await (await fetch(file.uri)).blob();
-      form.append("file", blob, name);
+      form.append("file", blob, file.name ?? "recibo.jpg");
     } else {
-      // Formato aceito pelo FormData do React Native.
-      form.append("file", { uri: file.uri, name, type } as unknown as Blob);
+      // No Expo SDK 58 o fetch global é o expo/fetch, que NÃO aceita o formato
+      // { uri, name, type } do React Native (lança "Unsupported FormDataPart").
+      // O File do expo-file-system implementa Blob e entrega os bytes do arquivo.
+      form.append("file", new ExpoFile(file.uri) as unknown as Blob);
     }
     return api<ParsedReceipt>("/api/receipts/parse", { method: "POST", form, token });
   },

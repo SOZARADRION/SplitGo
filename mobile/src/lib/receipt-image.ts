@@ -40,10 +40,10 @@ export async function pickReceiptImage(source: ReceiptSource): Promise<ReceiptIm
     return { uri: asset.uri, name: asset.fileName ?? "recibo.jpg", mimeType: asset.mimeType ?? "image/jpeg" };
   }
 
-  const context = ImageManipulator.manipulate(asset.uri);
-  if (Math.max(asset.width, asset.height) > MAX_SIDE) {
-    context.resize(asset.width >= asset.height ? { width: MAX_SIDE } : { height: MAX_SIDE });
-  }
+  // Reduz DURANTE a leitura: a foto inteira nunca entra na memória. Câmeras de
+  // 50 MP geram ~200 MB de bitmap, o que derrubava o app em celulares com pouca
+  // RAM (o Expo Go reiniciava ao enviar a foto).
+  const context = ImageManipulator.manipulate(asset.uri, { maxWidth: MAX_SIDE, maxHeight: MAX_SIDE });
   const rendered = await context.renderAsync();
   const saved = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
   return { uri: saved.uri, name: "recibo.jpg", mimeType: "image/jpeg" };
